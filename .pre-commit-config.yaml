@@ -1,18 +1,18 @@
 repos:
-  # Versioning: Commit Messages & Changelog
-  - repo: https://github.com/commitizen-tools/commitizen
-    rev: v4.12.1
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
     hooks:
-      - id: commitizen
-      - id: commitizen-branch
-        stages: [pre-push]
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-merge-conflict
+      - id: check-added-large-files
 
   # Lint: Dockerfile
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.14.0
+    rev: v2.15.1
     hooks:
       - id: hadolint-docker
-        args: ["Dockerfile"]
+        files: (^|/)Dockerfile$
 
   # Lint: YAML
   - repo: https://github.com/adrienverge/yamllint.git
@@ -31,4 +31,5 @@ repos:
     rev: v0.47.0
     hooks:
       - id: markdownlint
-        args: ["--fix"]
+        # MD013 (80 columns): the READMEs mostly hold commands and URLs
+        args: ["--fix", "--disable", "MD013", "--"]

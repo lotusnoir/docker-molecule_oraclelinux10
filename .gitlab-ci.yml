@@ -21,6 +21,8 @@ test_build:
   stage: test
   image: docker:latest
   rules:
+    # Weekly rebuild (scheduled pipeline): recent packages and repository metadata
+    - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_COMMIT_BRANCH == "main"
       changes:
         - Dockerfile
@@ -28,10 +30,14 @@ test_build:
     - avx2
   script:
     - until docker info 2>/dev/null; do echo "Waiting for Docker..."; sleep 2; done
-    - docker build -t test-build-${OS_TYPE} .
+    - docker build --pull -t test-build-${OS_TYPE} .
     - docker stop test-${OS_TYPE} || true && docker rm test-${OS_TYPE} || true
-    - docker run -d --name=test-${OS_TYPE} --cgroupns=host --volume=/sys/fs/cgroup:/sys/fs/cgroup:rw test-build-${OS_TYPE}
-    - docker exec test-${OS_TYPE} systemctl --version
+    - docker run -d --name=test-${OS_TYPE} --privileged --cgroupns=host --volume=/sys/fs/cgroup:/sys/fs/cgroup:rw test-build-${OS_TYPE}
+    # What Molecule needs: systemd started, dbus, sudo and the network facts
+    - docker exec test-${OS_TYPE} timeout 60 bash -c 'until systemctl is-system-running | grep -qx running; do sleep 1; done'
+    - docker exec test-${OS_TYPE} timedatectl show -p Timezone
+    - docker exec test-${OS_TYPE} sudo -n python3 --version
+    - docker exec test-${OS_TYPE} ip route
     - docker stop test-${OS_TYPE} && docker rm test-${OS_TYPE}
 
 ##################################################
@@ -54,6 +60,8 @@ push_img_on_dockerhub:
   image: docker:latest
   needs: ["test_build"]
   rules:
+    # Weekly rebuild (scheduled pipeline): recent packages and repository metadata
+    - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_COMMIT_BRANCH == "main"
       changes:
         - Dockerfile
@@ -63,7 +71,7 @@ push_img_on_dockerhub:
     - until docker info 2>/dev/null; do echo "Waiting for Docker..."; sleep 2; done
     - docker login -u "${DOCKERHUB_USER}" -p "${DOCKERHUB_TOKEN}"
   script:
-    - docker build -t "${DOCKERHUB_TAG}" .
+    - docker build --pull -t "${DOCKERHUB_TAG}" .
     - docker push "${DOCKERHUB_TAG}"
 
 push_src_on_github:
